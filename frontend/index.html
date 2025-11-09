@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KMZ/KML → GeoJSON Konverter</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📍 KMZ/KML → GeoJSON Konverter</h1>
+            <p class="subtitle">Konvertujte KML/KMZ fajlove u GeoJSON sa podrškom za srpsku ćirilicu</p>
+        </header>
+
+        <main>
+            <!-- Step 1: File Upload -->
+            <section class="card">
+                <h2>1. Odaberite Fajl</h2>
+
+                <div id="dropZone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <p class="drop-zone-text">Prevucite KMZ ili KML fajl ovde</p>
+                        <p class="drop-zone-subtext">ili</p>
+                        <button type="button" class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">
+                            Odaberite Fajl
+                        </button>
+                        <input type="file" id="fileInput" accept=".kml,.kmz" hidden>
+                        <p class="file-info">Podržani formati: .kml, .kmz (max 500MB)</p>
+                    </div>
+                </div>
+
+                <div id="selectedFile" class="selected-file" style="display: none;">
+                    <div class="file-details">
+                        <svg class="file-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <div class="file-text">
+                            <p id="fileName" class="file-name"></p>
+                            <p id="fileSize" class="file-size"></p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-remove" onclick="removeFile()">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Step 2: Output Settings -->
+            <section class="card">
+                <h2>2. Podešavanja Snimanja</h2>
+
+                <div class="form-group">
+                    <label for="outputPath">Folder za snimanje:</label>
+                    <div class="input-group">
+                        <input type="text" id="outputPath" placeholder="/putanja/do/foldera" class="form-input">
+                        <button type="button" class="btn btn-secondary" onclick="browsePath()">
+                            Pretraži
+                        </button>
+                    </div>
+                    <p id="pathValidation" class="validation-message"></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="outputFilename">Naziv fajla:</label>
+                    <input type="text" id="outputFilename" placeholder="output.geojson" class="form-input">
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="autoDetectCyrillic" checked>
+                        <span>Automatski detektuj i konvertuj ćirilicu</span>
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="convertToLatin">
+                        <span>Konvertuj ćirilicu u latinicu</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- Step 3: Convert -->
+            <section class="card">
+                <button id="convertBtn" class="btn btn-primary btn-large" onclick="convertFile()" disabled>
+                    <svg class="btn-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Konvertuj u GeoJSON
+                </button>
+
+                <!-- Progress Bar -->
+                <div id="progressContainer" class="progress-container" style="display: none;">
+                    <div class="progress-bar">
+                        <div id="progressBar" class="progress-fill"></div>
+                    </div>
+                    <p id="progressText" class="progress-text">Konvertujem...</p>
+                </div>
+
+                <!-- Status Messages -->
+                <div id="statusMessage" class="status-message" style="display: none;"></div>
+            </section>
+
+            <!-- Step 4: Map Preview -->
+            <section class="card">
+                <h2>3. Pregled na Mapi</h2>
+
+                <div id="mapContainer" style="display: none;">
+                    <div id="map" class="map"></div>
+
+                    <div class="map-info">
+                        <div class="info-item">
+                            <span class="info-label">Broj Features:</span>
+                            <span id="featureCount" class="info-value">0</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Koordinatni Sistem:</span>
+                            <span id="crs" class="info-value">EPSG:4326</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Sačuvano u:</span>
+                            <span id="savedPath" class="info-value">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="mapPlaceholder" class="map-placeholder">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                    </svg>
+                    <p>Mapa će biti prikazana nakon konverzije</p>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>KMZ/KML to GeoJSON Converter | Podrška za srpsku ćirilicu | WGS84 (EPSG:4326)</p>
+        </footer>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Custom JS -->
+    <script src="js/app.js"></script>
+    <script src="js/dragdrop.js"></script>
+    <script src="js/map.js"></script>
+</body>
+</html>
